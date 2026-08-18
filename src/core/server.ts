@@ -274,17 +274,29 @@ export class IrcServer {
   deliver(user: User, msg: Message, tags?: OutgoingTags): void {
     if (!user.isLocal) return;
 
-    if (tags && user.hasCap(Cap.MESSAGE_TAGS)) {
+    if (tags) {
       const merged = new Map(msg.tags);
+      const hasMessageTags = user.hasCap(Cap.MESSAGE_TAGS);
 
+      // `server-time` and `account-tag` predate `message-tags` and are
+      // negotiated independently — a client that asked for either has, by
+      // definition, agreed to parse a tag prefix. Requiring `message-tags` as
+      // well would silently withhold timestamps from a client that asked for
+      // nothing else, which is the common case for a bouncer or logger.
       if (tags.time !== undefined && user.hasCap(Cap.SERVER_TIME)) merged.set('time', tags.time);
-      if (tags.msgid !== undefined && user.hasCap(Cap.MSGID)) merged.set('msgid', tags.msgid);
       if (tags.account !== undefined && user.hasCap(Cap.ACCOUNT_TAG)) merged.set('account', tags.account);
-      if (tags.extra) for (const [key, value] of tags.extra) merged.set(key, value);
 
-      if (merged.size !== msg.tags.size) {
-        msg = { ...msg, tags: merged };
+      // `msgid` is defined *inside* the message-tags spec, so it genuinely
+      // depends on it, as do arbitrary client-only tags — carrying those is
+      // the reason message-tags exists.
+      if (tags.msgid !== undefined && hasMessageTags && user.hasCap(Cap.MSGID)) {
+        merged.set('msgid', tags.msgid);
       }
+      if (tags.extra && hasMessageTags) {
+        for (const [key, value] of tags.extra) merged.set(key, value);
+      }
+
+      if (merged.size > 0) msg = { ...msg, tags: merged };
     }
 
     this.sendRaw(user, serializeMessage(msg));

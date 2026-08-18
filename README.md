@@ -113,6 +113,12 @@ client cannot crowd out `msgid` or `account`. The `+` prefix is the trust
 boundary: tags without it are only ever asserted by the server, so a client
 sending `@account=admin` has it dropped rather than relayed.
 
+Each tag is gated on its *own* capability. `server-time` and `account-tag`
+predate `message-tags` and are negotiated independently, so a client asking only
+for timestamps gets them — requiring `message-tags` as well would silently
+withhold them from a bouncer or logger. `msgid` is defined inside the
+message-tags spec and does depend on it, as do arbitrary client-only tags.
+
 `caps.clientTagDeny` refuses named client tags and is advertised as the
 `CLIENTTAGDENY` ISUPPORT token, matching ircu2. Its syntax is inverted in a way
 that is easy to misread: a bare `*` denies everything, and `*` with `-name`

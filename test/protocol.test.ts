@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHarness, paramsOf } from './harness.ts';
 import { parseMessage } from '../src/core/message.ts';
+import { applyAccount } from '../src/core/events.ts';
 
 // ------------------------------------------------------------- registration
 
@@ -589,7 +590,7 @@ test('away-notify is delivered only to clients that negotiated it', () => {
   assert.ok(watcher.of('AWAY').some((line) => line.endsWith('AWAY')), 'back is a bare AWAY');
 });
 
-test('server-time and msgid tags only reach clients with message-tags', () => {
+test('a client negotiating the full tag set receives time and msgid', () => {
   const h = createHarness();
   const tagged = h.register('tagged', { caps: ['message-tags', 'server-time', 'msgid'] });
   tagged.send('JOIN #test');
@@ -607,10 +608,55 @@ test('server-time and msgid tags only reach clients with message-tags', () => {
   assert.ok(taggedMsg.includes('time='));
   assert.ok(taggedMsg.includes('msgid='));
 
-  assert.ok(!plain.of('PRIVMSG')[0]!.startsWith('@'), 'no tags without message-tags');
+  // A client that negotiated no tag capability at all gets a bare line.
+  assert.ok(!plain.of('PRIVMSG')[0]!.startsWith('@'), 'no tags for a client that asked for none');
 });
 
-test('a client with account-tag but not message-tags receives no tags', () => {
+test('server-time works without message-tags, as an independent capability', () => {
+  const h = createHarness();
+  // server-time predates message-tags and is negotiated on its own; a bouncer
+  // asking only for timestamps must still get them.
+  const timeOnly = h.register('timeonly', { caps: ['server-time'] });
+  timeOnly.send('JOIN #t');
+  const alice = h.register('alice');
+  alice.send('JOIN #t');
+
+  timeOnly.reset();
+  alice.send('PRIVMSG #t :hi');
+
+  const received = timeOnly.of('PRIVMSG')[0]!;
+  assert.ok(received.startsWith('@'), 'a tag prefix was sent');
+  assert.ok(received.includes('time='), 'the time tag is present');
+  assert.ok(!received.includes('msgid='), 'msgid still requires message-tags');
+});
+
+test('account-tag works without message-tags too', () => {
+  const h = createHarness();
+  const watcher = h.register('watcher', { caps: ['account-tag'] });
+  watcher.send('JOIN #t');
+  const alice = h.register('alice');
+  alice.send('JOIN #t');
+  applyAccount(h.server, h.server.network.findUser('alice')!, 'AliceAcct');
+
+  watcher.reset();
+  alice.send('PRIVMSG #t :hi');
+
+  assert.ok(watcher.of('PRIVMSG')[0]!.includes('account=AliceAcct'));
+});
+
+test('a client negotiating nothing receives no tags at all', () => {
+  const h = createHarness();
+  const plain = h.register('plain');
+  plain.send('JOIN #t');
+  const alice = h.register('alice');
+  alice.send('JOIN #t');
+
+  plain.reset();
+  alice.send('PRIVMSG #t :hi');
+  assert.ok(!plain.of('PRIVMSG')[0]!.startsWith('@'));
+});
+
+test('a client with account-tag but not message-tags receives no client tags', () => {
   const h = createHarness();
   // account-tag rides on message-tags; requesting it alone must not produce
   // tags a client has not agreed to parse.
