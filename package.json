@@ -1,0 +1,24 @@
+{
+  "name": "node-ircd",
+  "version": "0.1.0",
+  "description": "Experimental Undernet-compatible IRC daemon for web-native runtimes (Node, Cloudflare Workers, Vercel)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "scripts": {
+    "start": "node src/adapters/node/main.ts",
+    "test": "node --test 'test/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.2"
+  }
+}

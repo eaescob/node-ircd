@@ -1,0 +1,97 @@
+{
+  // Identity of this server on the network.
+  "server": {
+    "name": "irc.example.org",
+    // P10 numnick: two chars from A-Z a-z 0-9 [ ]. Must be unique network-wide.
+    "numeric": "AB",
+    "description": "node-ircd experimental server",
+    "network": "Undernet",
+    "adminEmail": "admin@example.org"
+  },
+
+  "listeners": [
+    { "type": "tcp", "host": "0.0.0.0", "port": 6667 },
+
+    // Uncomment once you have a certificate. Paths are relative to this file.
+    // {
+    //   "type": "tls",
+    //   "port": 6697,
+    //   "tls": { "cert": "../tls/fullchain.pem", "key": "../tls/privkey.pem" }
+    // },
+
+    {
+      "type": "ws",
+      "port": 8080,
+      "path": "/irc",
+      // Behind Cloudflare, TLS terminates at the edge and the real client IP
+      // arrives in CF-Connecting-IP. List the proxy sources you trust.
+      "trustedProxies": []
+    }
+  ],
+
+  "limits": {
+    "nicklen": 15,
+    "topiclen": 390,
+    "maxchannels": 20,
+    "pingFrequency": 120,
+    "pingTimeout": 120,
+
+    // Server links are checked more aggressively than clients: a dead link
+    // strands every user behind it, so it is worth noticing sooner than one
+    // idle client. linkPingTimeout also bounds how long a peer may sit in the
+    // handshake without completing it.
+    "linkPingFrequency": 60,
+    "linkPingTimeout": 60
+  },
+
+  // Account authentication and channel registration are delegated to cservice-api.
+  // With `enabled: false` the SASL capability is not advertised at all.
+  "cservice": {
+    "enabled": false,
+    "baseUrl": "https://api.undernet.org",
+    "apiPrefix": "/api",
+    "jwksCacheSeconds": 3600
+
+    // Host assigned on successful login — cservice-driven chghost, in place of
+    // ircu2's user-settable +x. `{account}` is replaced with the account name.
+    // A `host` or `vhost` claim in the JWT, if cservice-api ever returns one,
+    // takes precedence over this. Omit to leave hosts untouched.
+    // "cloakTemplate": "{account}.users.undernet.org"
+  },
+
+  "caps": {
+    // Only advertise STS once the TLS listener above is actually running.
+    // "sts": { "enabled": true, "port": 6697, "duration": 2592000 },
+    "disabled": [],
+
+    // Client-only tags this server refuses to relay, without the '+' prefix.
+    // Advertised as CLIENTTAGDENY. Note the inverted syntax: a bare "*" denies
+    // everything, and ["*", "-typing"] denies everything except "typing".
+    "clientTagDeny": []
+  },
+
+  "motd": {
+    "lines": [
+      "Welcome to node-ircd.",
+      "An experiment in running Undernet's protocol over web-native transports.",
+      "This server is not affiliated with Undernet."
+    ]
+  },
+
+  // Where other servers connect to us, speaking P10 over WebSocket. Keep this
+  // on its own port and do not expose it publicly. Omit on a leaf that only
+  // dials out.
+  // "linkListener": { "port": 7900, "path": "/link" },
+
+  // Peer servers. `uplink` = we dial them (needs a url); `leaf` = they dial us.
+  // The secret must match on both sides and be at least 32 characters.
+  "links": [
+    // {
+    //   "name": "irc.hub.example.org",
+    //   "numeric": "AA",
+    //   "role": "uplink",
+    //   "url": "wss://irc.hub.example.org:7900/link",
+    //   "secret": "change-me-to-something-long-and-random"
+    // }
+  ]
+}
